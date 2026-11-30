@@ -1,0 +1,220 @@
+{% extends "dashboard_base.html" %}
+{% load static %}
+
+{% block title %}Interactive Map | GeoWatershed{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Interactive Geographical Map</h1>
+    <p class="text-muted small mb-0">
+      Visualize your geocoded field photographs on OpenStreetMap using verified EXIF or manually entered coordinates.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'imagery:upload' %}" class="btn btn-ws-primary btn-sm">
+      <i class="bi bi-cloud-arrow-up me-1"></i> Upload Image
+    </a>
+    <a href="{% url 'imagery:gallery' %}" class="btn btn-outline-success btn-sm">
+      <i class="bi bi-images me-1"></i> Image Gallery
+    </a>
+  </div>
+</div>
+
+<!-- Map Statistics Bar -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="ws-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Total Uploaded Images</span>
+        <span class="ws-icon-pill ws-icon-green" style="width: 34px; height: 34px; font-size: 1rem;">
+          <i class="bi bi-images"></i>
+        </span>
+      </div>
+      <div class="ws-stat-value">{{ total_uploaded }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="ws-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Valid Coordinate Records</span>
+        <span class="ws-icon-pill ws-icon-blue" style="width: 34px; height: 34px; font-size: 1rem;">
+          <i class="bi bi-compass"></i>
+        </span>
+      </div>
+      <div class="ws-stat-value">{{ total_valid_coords }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="ws-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Total Mapped Locations</span>
+        <span class="ws-icon-pill ws-icon-green" style="width: 34px; height: 34px; font-size: 1rem;">
+          <i class="bi bi-geo-alt-fill"></i>
+        </span>
+      </div>
+      <div class="ws-stat-value">{{ total_mapped }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="ws-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="text-muted small fw-semibold">Visible Markers</span>
+        <span class="ws-icon-pill ws-icon-blue" style="width: 34px; height: 34px; font-size: 1rem;">
+          <i class="bi bi-pin-map-fill"></i>
+        </span>
+      </div>
+      <div class="ws-stat-value" id="visibleMarkersCount">{{ visible_count }}</div>
+    </div>
+  </div>
+</div>
+
+{% if total_mapped == 0 %}
+  <!-- Empty Map State -->
+  <div class="ws-card p-4 mb-4 border-start border-4 border-primary">
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+      <div class="d-flex align-items-start gap-3">
+        <div class="ws-icon-pill ws-icon-blue flex-shrink-0">
+          <i class="bi bi-geo-alt"></i>
+        </div>
+        <div>
+          <h2 class="h6 fw-bold mb-1">No Geocoded Images Available to Plot</h2>
+          <p class="text-muted small mb-0">
+            {% if total_uploaded > 0 %}
+              You have {{ total_uploaded }} uploaded image{{ total_uploaded|pluralize }}, but none currently have valid latitude/longitude coordinates and an accessible image file. Edit an existing image to enter coordinates manually or upload a photo with EXIF GPS metadata.
+            {% else %}
+              Upload photographs containing EXIF GPS metadata or enter latitude and longitude manually to plot watershed observations on this map.
+            {% endif %}
+          </p>
+        </div>
+      </div>
+      <div class="d-flex gap-2 flex-shrink-0">
+        <a href="{% url 'imagery:upload' %}" class="btn btn-sm btn-ws-primary">Upload Image</a>
+        {% if total_uploaded > 0 %}
+          <a href="{% url 'imagery:gallery' %}" class="btn btn-sm btn-outline-secondary">Edit in Gallery</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<div class="row g-4">
+  <!-- Filters & Legend Sidebar -->
+  <div class="col-lg-3 order-2 order-lg-1">
+    <div class="ws-card p-3 mb-4">
+      <h2 class="h6 fw-bold mb-3">
+        <i class="bi bi-funnel-fill text-success me-1"></i> Filter Map Markers
+      </h2>
+
+      <div class="mb-3">
+        <label for="mapSearchInput" class="form-label small fw-semibold mb-1">Search Title or Coordinates</label>
+        <input
+          type="search"
+          id="mapSearchInput"
+          class="form-control form-control-sm"
+          placeholder="e.g. Pond or 18.52"
+        >
+      </div>
+
+      <div class="mb-3">
+        <div class="small fw-semibold mb-2">Category Filter</div>
+        <div class="d-grid gap-1" id="categoryFilterGroup">
+          <button
+            type="button"
+            class="btn btn-sm text-start d-flex justify-content-between align-items-center ws-filter-btn {% if not selected_category %}active{% endif %}"
+            data-category="ALL"
+          >
+            <span><i class="bi bi-grid-fill me-2"></i>Show All</span>
+            <span class="badge text-bg-light border text-dark">{{ total_mapped }}</span>
+          </button>
+          {% for item in legend_items %}
+            <button
+              type="button"
+              class="btn btn-sm text-start d-flex justify-content-between align-items-center ws-filter-btn {% if selected_category == item.key %}active{% endif %}"
+              data-category="{{ item.key }}"
+            >
+              <span class="d-flex align-items-center gap-2">
+                <span class="ws-legend-dot" style="background-color: {{ item.color }};"></span>
+                <span>{{ item.label }}</span>
+              </span>
+              <span class="badge text-bg-light border text-dark">{{ item.count }}</span>
+            </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="d-grid gap-2">
+        <button type="button" id="fitMarkersBtn" class="btn btn-sm btn-ws-accent">
+          <i class="bi bi-arrows-fullscreen me-1"></i> Fit to Markers
+        </button>
+        <button type="button" id="resetFiltersBtn" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Filters
+        </button>
+      </div>
+    </div>
+
+    <!-- Map Layer & Legend Info -->
+    <div class="ws-card p-3">
+      <h2 class="h6 fw-bold mb-2">
+        <i class="bi bi-layers-half text-primary me-1"></i> Layer &amp; Legend
+      </h2>
+      <p class="small text-muted mb-3" id="activeBaseLayerInfo">
+        <strong>Base Layer:</strong> OpenStreetMap Standard (Free open tiles, WGS84 / EPSG:4326). Use the top-right layer control on the map to switch between Street, Topographic, and Satellite views.
+      </p>
+      <div class="small fw-semibold mb-2">Marker Categories</div>
+      <ul class="list-unstyled small mb-0 d-grid gap-2">
+        {% for item in legend_items %}
+          <li class="d-flex align-items-center justify-content-between">
+            <span class="d-flex align-items-center gap-2">
+              <span class="ws-legend-dot" style="background-color: {{ item.color }};"></span>
+              <span>{{ item.label }}</span>
+            </span>
+            <span class="text-muted">{{ item.count }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <!-- Main Interactive Map Canvas -->
+  <div class="col-lg-9 order-1 order-lg-2">
+    <div class="ws-card p-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="small text-muted">
+          <i class="bi bi-globe2 text-primary me-1"></i>
+          Click any marker pin to inspect the uploaded image thumbnail, coordinates, and metadata.
+        </div>
+        <div class="small text-muted" id="cursorCoordsReadout">
+          Move cursor over map for coordinates
+        </div>
+      </div>
+
+      <div id="mapTileWarning" class="alert alert-warning small py-2 px-3 mb-2 d-none" role="alert"></div>
+
+      <div id="noFilterMatchAlert" class="alert alert-warning small py-2 px-3 mb-2 d-none" role="alert">
+        No mapped images match your active filter. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="inlineResetFiltersBtn">Reset filters</button>
+      </div>
+
+      <div id="interactiveMap" class="ws-leaflet-map" aria-label="Interactive watershed map"></div>
+    </div>
+  </div>
+</div>
+
+{{ markers_data|json_script:"watershed-markers-data" }}
+<script id="watershed-map-config" type="application/json">
+  {
+    "selectedCategory": "{{ selected_category|escapejs }}",
+    "focusId": {% if focus_id %}{{ focus_id }}{% else %}null{% endif %}
+  }
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="{% static 'js/map_layers.js' %}"></script>
+<script src="{% static 'js/interactive_map.js' %}"></script>
+{% endblock %}

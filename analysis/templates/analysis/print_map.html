@@ -1,0 +1,139 @@
+{% extends "dashboard_base.html" %}
+{% load static %}
+
+{% block title %}Printable Map Report | GeoWatershed{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+{% endblock %}
+
+{% block content %}
+<!-- Toolbar (Hidden during printing) -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 ws-no-print">
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <a href="{% url 'analysis:reports' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Reports
+    </a>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Base layer for map print">
+      <button type="button" class="btn btn-ws-primary active" data-print-base="standard">Standard</button>
+      <button type="button" class="btn btn-outline-secondary" data-print-base="satellite">Satellite</button>
+      <button type="button" class="btn btn-outline-secondary" data-print-base="topographic">Topographic</button>
+    </div>
+    <span id="printMapLoading" class="badge text-bg-light border text-primary d-none">
+      <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Loading map layers...
+    </span>
+  </div>
+  <button type="button" id="printMapBtn" class="btn btn-ws-primary btn-sm">
+    <i class="bi bi-printer-fill me-1"></i> Print Map
+  </button>
+</div>
+
+<!-- Printable Map Sheet -->
+<div class="ws-card p-4 ws-print-sheet">
+  <!-- Header -->
+  <div class="border-bottom pb-3 mb-3 d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-2">
+    <div>
+      <div class="text-uppercase small fw-bold text-success">GeoWatershed Cartographic Output</div>
+      <h1 class="h4 fw-bold mb-1">Watershed Geospatial Analysis Map Report</h1>
+      <div class="small text-muted">
+        <strong>Project:</strong> {{ project_title }}
+      </div>
+    </div>
+    <div class="text-md-end small">
+      <div><strong>Study Area:</strong> {{ study_area }}</div>
+      <div><strong>CRS:</strong> WGS 84 (EPSG:4326)</div>
+      <div><strong>Generated:</strong> {{ generated_at|date:"F j, Y, g:i a" }}</div>
+    </div>
+  </div>
+
+  {% if not analysis.selected_boundary %}
+    <div class="alert alert-warning small py-2 px-3 mb-3" role="alert">
+      <strong>Note:</strong> Watershed boundary dataset is unavailable. Showing available water bodies, drainage features, and geotagged photograph locations.
+    </div>
+  {% endif %}
+
+  <div id="printTileWarning" class="alert alert-warning small py-2 px-3 mb-2 d-none" role="alert"></div>
+
+  <!-- Map Container with North Arrow Overlay -->
+  <div class="position-relative mb-3">
+    <div id="printReportMap" class="ws-leaflet-print" aria-label="Printable watershed map"></div>
+    <div class="ws-north-arrow" aria-label="North arrow">
+      <div class="fw-bold" style="font-size: 0.78rem; line-height: 1;">N</div>
+      <div style="font-size: 1.1rem; line-height: 1;">&#9650;</div>
+    </div>
+  </div>
+
+  <!-- Map Legend & Dataset Sources -->
+  <div class="row g-3">
+    <div class="col-md-5">
+      <div class="p-3 rounded border bg-light h-100">
+        <h2 class="h6 fw-bold mb-2">Map Legend &amp; Cartographic Metadata</h2>
+        <ul class="list-unstyled small mb-2 d-grid gap-1">
+          {% for item in overlay_meta %}
+            {% if item.count > 0 or item.key == 'WATERSHED_BOUNDARIES' or item.key == 'WATER_BODIES' or item.key == 'DRAINAGE_NETWORK' %}
+              <li class="d-flex justify-content-between align-items-center">
+                <span class="d-flex align-items-center gap-2">
+                  <span class="rounded-1 d-inline-block" style="width: 14px; height: 14px; background-color: {{ item.fillColor }}; border: 2px solid {{ item.color }};"></span>
+                  <span>{{ item.label }}</span>
+                </span>
+                <span class="text-muted">{{ item.count }}</span>
+              </li>
+            {% endif %}
+          {% endfor %}
+          <li class="d-flex justify-content-between align-items-center pt-1 border-top mt-1">
+            <span class="d-flex align-items-center gap-2">
+              <i class="bi bi-geo-alt-fill text-primary"></i>
+              <span>Geotagged Image Locations</span>
+            </span>
+            <span class="text-muted">{{ analysis.geotagged_photos|length }}</span>
+          </li>
+        </ul>
+        <div class="text-muted" style="font-size: 0.76rem;">
+          Scale bar displayed at bottom-left of map &bull; North arrow at top-left &bull; CRS: WGS 84 (EPSG:4326).
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-7">
+      <div class="p-3 rounded border bg-light h-100">
+        <h2 class="h6 fw-bold mb-2">Dataset Source Information</h2>
+        {% if analysis.dataset_records %}
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered bg-white small mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Dataset Name</th>
+                  <th>Category</th>
+                  <th>Features</th>
+                  <th>Upload Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for rec in analysis.dataset_records %}
+                  <tr>
+                    <td class="fw-semibold">{{ rec.dataset.name }}</td>
+                    <td>{{ rec.dataset.get_category_display }}</td>
+                    <td>{{ rec.valid_feature_count }}</td>
+                    <td>{{ rec.dataset.uploaded_at|date:"Y-m-d" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">No GeoJSON datasets uploaded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{{ overlay_meta|json_script:"print-overlay-meta" }}
+{{ analysis.geotagged_photos|json_script:"print-photo-markers" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="{% static 'js/map_layers.js' %}"></script>
+<script src="{% static 'js/print_map.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,53 @@
+<nav class="ws-sidebar-nav p-3 flex-grow-1 d-flex flex-column">
+  <ul class="nav flex-column mb-auto">
+    <li class="nav-item">
+      <a class="nav-link {% if active_nav == 'dashboard' %}active{% endif %}" href="{% url 'core:dashboard' %}">
+        <span><i class="bi bi-speedometer2 me-2"></i>Dashboard</span>
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if active_nav == 'upload-images' %}active{% endif %}" href="{% url 'imagery:upload' %}">
+        <span><i class="bi bi-cloud-arrow-up me-2"></i>Upload Images</span>
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if active_nav == 'image-gallery' %}active{% endif %}" href="{% url 'imagery:gallery' %}">
+        <span><i class="bi bi-images me-2"></i>Image Gallery</span>
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if active_nav == 'interactive-map' %}active{% endif %}" href="{% url 'gis_maps:interactive_map' %}">
+        <span><i class="bi bi-geo-alt me-2"></i>Interactive Map</span>
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if active_nav == 'geospatial-visualization' %}active{% endif %}" href="{% url 'gis_maps:visualization' %}">
+        <span><i class="bi bi-layers me-2"></i>Geospatial Visualization</span>
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if active_nav == 'watershed-analysis' %}active{% endif %}" href="{% url 'analysis:watershed_analysis' %}">
+        <span><i class="bi bi-bar-chart-line me-2"></i>Watershed Analysis</span>
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if active_nav == 'reports' %}active{% endif %}" href="{% url 'analysis:reports' %}">
+        <span><i class="bi bi-file-earmark-text me-2"></i>Reports</span>
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if active_nav == 'profile' %}active{% endif %}" href="{% url 'accounts:profile' %}">
+        <span><i class="bi bi-person-circle me-2"></i>Profile</span>
+      </a>
+    </li>
+  </ul>
+
+  <div class="pt-3 mt-3 border-top border-light border-opacity-25">
+    <form method="post" action="{% url 'accounts:logout' %}">
+      {% csrf_token %}
+      <button type="submit" class="ws-sidebar-logout-btn">
+        <span><i class="bi bi-box-arrow-right me-2"></i>Logout</span>
+      </button>
+    </form>
+  </div>
+</nav>

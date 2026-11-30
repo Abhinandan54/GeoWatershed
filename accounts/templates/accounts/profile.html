@@ -1,0 +1,95 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Profile | GeoWatershed{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">User Profile</h1>
+    <p class="text-muted small mb-0">View your account details and keep your profile information up to date.</p>
+  </div>
+  <a href="{% url 'core:dashboard' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+  </a>
+</div>
+
+<div class="row g-4">
+  <!-- Account Summary Card -->
+  <div class="col-lg-5">
+    <div class="ws-card p-4 h-100">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="ws-icon-pill ws-icon-green" style="width: 56px; height: 56px; font-size: 1.6rem;">
+          <i class="bi bi-person-badge-fill"></i>
+        </div>
+        <div>
+          <h2 class="h5 fw-bold mb-0">{{ display_name }}</h2>
+          <span class="text-muted small">@{{ user.username }}</span>
+        </div>
+      </div>
+
+      <dl class="row small mb-0 gy-2">
+        <dt class="col-5 text-muted">Full Name</dt>
+        <dd class="col-7 fw-semibold mb-0">{{ display_name }}</dd>
+
+        <dt class="col-5 text-muted">Username</dt>
+        <dd class="col-7 mb-0">{{ user.username }}</dd>
+
+        <dt class="col-5 text-muted">Email Address</dt>
+        <dd class="col-7 mb-0">{{ user.email|default:"Not provided" }}</dd>
+
+        <dt class="col-5 text-muted">Account Created</dt>
+        <dd class="col-7 mb-0">{{ user.date_joined|date:"F j, Y, g:i a" }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <!-- Profile Update Form -->
+  <div class="col-lg-7">
+    <div class="ws-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-1">Update Profile Information</h2>
+      <p class="text-muted small mb-4">
+        Your username and account creation date are fixed for audit consistency.
+      </p>
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger small" role="alert">
+            {{ form.non_field_errors }}
+          </div>
+        {% endif %}
+
+        <div class="mb-3">
+          <label for="{{ form.full_name.id_for_label }}" class="form-label fw-semibold small">
+            {{ form.full_name.label }}
+          </label>
+          {{ form.full_name }}
+          {% for error in form.full_name.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-semibold small">Username</label>
+          <input type="text" class="form-control bg-light" value="{{ user.username }}" readonly disabled>
+        </div>
+
+        <div class="mb-4">
+          <label for="{{ form.email.id_for_label }}" class="form-label fw-semibold small">
+            {{ form.email.label }}
+          </label>
+          {{ form.email }}
+          {% for error in form.email.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <button type="submit" class="btn btn-ws-primary px-4">
+          <i class="bi bi-save me-1"></i> Save Changes
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Home | Watershed GIS{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-lg-5">
+  <!-- Hero Section -->
+  <section class="ws-hero p-4 p-lg-5 mb-5">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-8">
+        <span class="badge ws-badge-soft rounded-pill px-3 py-2 mb-3">
+          <i class="bi bi-geo-alt-fill me-1"></i> Phases 1&ndash;7 Complete &bull; Full Watershed GIS Platform
+        </span>
+        <h1 class="display-6 fw-bold mb-3">
+          Geospatial Visualization &amp; Analysis for Watershed Development
+        </h1>
+        <p class="lead mb-4 opacity-90">
+          An academic web-based GIS platform for uploading geocoded field images, extracting EXIF GPS coordinates, visualizing spatial datasets, and supporting evidence-based land and water resource management.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          {% if user.is_authenticated %}
+            <a href="{% url 'core:dashboard' %}" class="btn btn-light text-success fw-semibold px-4">
+              <i class="bi bi-speedometer2 me-1"></i> Go to Dashboard
+            </a>
+          {% else %}
+            <a href="{% url 'accounts:register' %}" class="btn btn-light text-success fw-semibold px-4">
+              <i class="bi bi-person-plus me-1"></i> Create Account
+            </a>
+            <a href="{% url 'accounts:login' %}" class="btn btn-outline-light px-4">
+              <i class="bi bi-box-arrow-in-right me-1"></i> Login
+            </a>
+          {% endif %}
+          <a href="#features" class="btn btn-outline-light px-4">
+            <i class="bi bi-compass me-1"></i> Explore Capabilities
+          </a>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="bg-white text-dark rounded-4 p-4 shadow-sm">
+          <h2 class="h6 text-uppercase text-muted fw-bold mb-3">System Status</h2>
+          <ul class="list-unstyled mb-0 small d-grid gap-2">
+            <li class="d-flex justify-content-between align-items-center">
+              <span><i class="bi bi-check-circle-fill text-success me-2"></i>Django &amp; SQLite</span>
+              <span class="badge text-bg-success">Configured</span>
+            </li>
+            <li class="d-flex justify-content-between align-items-center">
+              <span><i class="bi bi-check-circle-fill text-success me-2"></i>User Authentication</span>
+              <span class="badge text-bg-success">Active</span>
+            </li>
+            <li class="d-flex justify-content-between align-items-center">
+              <span><i class="bi bi-check-circle-fill text-success me-2"></i>Protected Dashboard</span>
+              <span class="badge text-bg-success">Ready</span>
+            </li>
+            <li class="d-flex justify-content-between align-items-center">
+              <span><i class="bi bi-check-circle-fill text-success me-2"></i>GIS Upload &amp; Analysis</span>
+              <span class="badge text-bg-success">Active</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Watershed Focus Areas -->
+  <section id="features" class="mb-5">
+    <div class="mb-4">
+      <h2 class="h3 fw-bold mb-1">Watershed Features Supported</h2>
+      <p class="text-muted mb-0">
+        Designed to combine geocoded field imagery with valid vector and raster datasets for transparent spatial interpretation.
+      </p>
+    </div>
+    <div class="row g-3 g-lg-4">
+      {% for item in focus_areas %}
+        <div class="col-md-6 col-lg-4">
+          <div class="ws-card h-100 p-4">
+            <div class="ws-icon-pill {% if item.tone == 'green' %}ws-icon-green{% else %}ws-icon-blue{% endif %} mb-3">
+              <i class="bi {{ item.icon }}"></i>
+            </div>
+            <h3 class="h5 fw-semibold mb-2">{{ item.title }}</h3>
+            <p class="text-muted small mb-0">{{ item.description }}</p>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Data Integrity Note -->
+  <section class="ws-card p-4 mb-5 border-start border-4 border-primary">
+    <div class="d-flex align-items-start gap-3">
+      <div class="ws-icon-pill ws-icon-blue flex-shrink-0">
+        <i class="bi bi-shield-check"></i>
+      </div>
+      <div>
+        <h2 class="h5 fw-bold mb-1">Scientific &amp; Data Integrity Principle</h2>
+        <p class="text-muted small mb-0">
+          Uploaded field photographs record visual observations and GPS metadata (from EXIF or manual entry). Actual watershed boundaries, drainage networks, and land-use area calculations are derived strictly from valid geospatial datasets (such as GeoJSON or raster layers), never fabricated from standard photos.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Development Roadmap -->
+  <section id="roadmap">
+    <div class="mb-4">
+      <h2 class="h3 fw-bold mb-1">Implementation Roadmap</h2>
+      <p class="text-muted mb-0">Built incrementally across 7 verified phases.</p>
+    </div>
+    <div class="row g-3">
+      {% for phase in phases %}
+        <div class="col-md-6 col-lg-4">
+          <div class="ws-card h-100 p-3 d-flex flex-column justify-content-between">
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-semibold small text-primary">Phase {{ phase.number }}</span>
+                {% if phase.status == "Complete" %}
+                  <span class="badge text-bg-success">{{ phase.status }}</span>
+                {% else %}
+                  <span class="badge text-bg-light border text-secondary">{{ phase.status }}</span>
+                {% endif %}
+              </div>
+              <h3 class="h6 fw-bold mb-1">{{ phase.title }}</h3>
+              <p class="text-muted small mb-0">{{ phase.summary }}</p>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

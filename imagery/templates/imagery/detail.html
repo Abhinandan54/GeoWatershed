@@ -1,0 +1,207 @@
+{% extends "dashboard_base.html" %}
+{% load static %}
+
+{% block title %}{{ image_obj.title }} | GeoWatershed{% endblock %}
+
+{% block extra_css %}
+  {% if single_marker %}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">{{ image_obj.title }}</h1>
+    <p class="text-muted small mb-0">
+      Uploaded {{ image_obj.uploaded_at|date:"F j, Y, g:i a" }} &bull; {{ image_obj.get_category_display }}
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'imagery:gallery' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Gallery
+    </a>
+    <a href="{% url 'imagery:edit' image_obj.pk %}" class="btn btn-ws-accent btn-sm">
+      <i class="bi bi-pencil me-1"></i> Edit Details
+    </a>
+    <button
+      type="button"
+      class="btn btn-outline-danger btn-sm"
+      data-bs-toggle="modal"
+      data-bs-target="#deleteImageModal"
+      data-delete-url="{% url 'imagery:delete' image_obj.pk %}"
+      data-image-title="{{ image_obj.title }}"
+    >
+      <i class="bi bi-trash me-1"></i> Delete
+    </button>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Full-Size Image -->
+  <div class="col-lg-7">
+    <div class="ws-card p-3 mb-4 text-center bg-white">
+      <img src="{{ image_obj.image.url }}" alt="{{ image_obj.title }}" class="img-fluid rounded-3" style="max-height: 540px; object-fit: contain;">
+    </div>
+
+    <!-- Interactive Location Map -->
+    <div class="ws-card p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <h2 class="h5 fw-bold mb-0">Location Map</h2>
+          <p class="text-muted small mb-0">Interactive map centered on this image&rsquo;s saved coordinates</p>
+        </div>
+        {% if single_marker %}
+          <a href="{% url 'gis_maps:interactive_map' %}?focus={{ image_obj.pk }}" class="btn btn-sm btn-ws-accent">
+            <i class="bi bi-arrows-fullscreen me-1"></i> Open in Full Map
+          </a>
+        {% endif %}
+      </div>
+      {% if single_marker %}
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Select map layer">
+            <button type="button" class="btn btn-ws-primary active" data-layer-switch="standard">
+              <i class="bi bi-map me-1"></i>Standard Map
+            </button>
+            <button type="button" class="btn btn-outline-secondary" data-layer-switch="satellite">
+              <i class="bi bi-globe-americas me-1"></i>Satellite Map
+            </button>
+            <button type="button" class="btn btn-outline-secondary" data-layer-switch="topographic">
+              <i class="bi bi-geo-alt me-1"></i>Topographic Map
+            </button>
+          </div>
+          <span class="small text-muted">Zoom with <strong>+ / &minus;</strong> or scroll</span>
+        </div>
+
+        <div data-tile-warning class="alert alert-warning small py-2 px-3 mb-2 d-none" role="alert"></div>
+        <div
+          id="detailMiniMap"
+          data-mini-map="detail-single-marker"
+          data-show-layers="true"
+          class="ws-leaflet-detail mb-2"
+          aria-label="Uploaded image location map"
+        ></div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted">
+          <span>
+            Latitude: <code>{{ image_obj.latitude }}</code> &bull;
+            Longitude: <code>{{ image_obj.longitude }}</code>
+          </span>
+          <span>Source: <strong>{{ image_obj.get_location_source_display }}</strong></span>
+        </div>
+        {{ single_marker|json_script:"detail-single-marker" }}
+      {% else %}
+        <div class="ws-map-placeholder d-flex flex-column justify-content-center align-items-center text-center p-4">
+          <div class="ws-icon-pill ws-icon-blue mb-3">
+            <i class="bi bi-geo-alt-fill"></i>
+          </div>
+          <h3 class="h6 fw-bold mb-1">Location information is not available for this image.</h3>
+          <p class="text-muted small mb-2">
+            Add manual Latitude and Longitude via <strong>Edit Details</strong> to plot this image on the map.
+          </p>
+          <a href="{% url 'imagery:edit' image_obj.pk %}" class="btn btn-sm btn-outline-primary">
+            Add Coordinates
+          </a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Metadata Panel -->
+  <div class="col-lg-5">
+    <div class="ws-card p-4 mb-4">
+      <h2 class="h5 fw-bold mb-3">Image &amp; Geographical Metadata</h2>
+
+      <dl class="row small gy-3 mb-0">
+        <dt class="col-5 text-muted">Category</dt>
+        <dd class="col-7 mb-0"><span class="badge text-bg-light border text-dark">{{ image_obj.get_category_display }}</span></dd>
+
+        <dt class="col-5 text-muted">Latitude</dt>
+        <dd class="col-7 mb-0">
+          {% if image_obj.latitude is not None %}
+            <code>{{ image_obj.latitude }}</code>
+          {% else %}
+            <span class="text-muted">Not available</span>
+          {% endif %}
+        </dd>
+
+        <dt class="col-5 text-muted">Longitude</dt>
+        <dd class="col-7 mb-0">
+          {% if image_obj.longitude is not None %}
+            <code>{{ image_obj.longitude }}</code>
+          {% else %}
+            <span class="text-muted">Not available</span>
+          {% endif %}
+        </dd>
+
+        <dt class="col-5 text-muted">GPS Metadata Source</dt>
+        <dd class="col-7 mb-0">
+          {% if image_obj.location_source == 'EXIF' %}
+            <span class="badge text-bg-success">{{ image_obj.get_location_source_display }}</span>
+          {% elif image_obj.location_source == 'MANUAL' %}
+            <span class="badge text-bg-primary">{{ image_obj.get_location_source_display }}</span>
+          {% else %}
+            <span class="badge text-bg-secondary">{{ image_obj.get_location_source_display }}</span>
+          {% endif %}
+        </dd>
+
+        <dt class="col-5 text-muted">Image Capture Date</dt>
+        <dd class="col-7 mb-0">
+          {% if image_obj.captured_at %}
+            {{ image_obj.captured_at|date:"F j, Y, g:i a" }}
+          {% else %}
+            <span class="text-muted">Not recorded in EXIF</span>
+          {% endif %}
+        </dd>
+
+        <dt class="col-5 text-muted">Image Dimensions</dt>
+        <dd class="col-7 mb-0">{{ image_obj.dimensions_display }}</dd>
+
+        <dt class="col-5 text-muted">Image Format</dt>
+        <dd class="col-7 mb-0">{{ image_obj.image_format|default:"Unknown" }}</dd>
+
+        <dt class="col-5 text-muted">Upload Timestamp</dt>
+        <dd class="col-7 mb-0">{{ image_obj.uploaded_at|date:"F j, Y, g:i a" }}</dd>
+      </dl>
+    </div>
+
+    <div class="ws-card p-4">
+      <h2 class="h6 fw-bold mb-2">Field Observation Description</h2>
+      <p class="small text-muted mb-0">
+        {{ image_obj.description|default:"No description provided."|linebreaksbr }}
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Shared Delete Confirmation Modal -->
+<div class="modal fade" id="deleteImageModal" tabindex="-1" aria-labelledby="deleteImageModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5 fw-bold" id="deleteImageModalLabel">Confirm Image Deletion</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        Are you sure you want to permanently delete <strong id="deleteImageModalTitle">{{ image_obj.title }}</strong>?
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <form method="post" id="deleteImageModalForm" action="{% url 'imagery:delete' image_obj.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger">
+            <i class="bi bi-trash me-1"></i> Delete Image
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+  {% if single_marker %}
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="{% static 'js/map_layers.js' %}"></script>
+    <script src="{% static 'js/mini_map.js' %}"></script>
+  {% endif %}
+{% endblock %}

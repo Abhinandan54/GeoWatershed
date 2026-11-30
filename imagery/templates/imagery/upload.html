@@ -1,0 +1,178 @@
+{% extends "dashboard_base.html" %}
+{% load static %}
+
+{% block title %}Upload Images | GeoWatershed{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Upload Geocoded Image</h1>
+    <p class="text-muted small mb-0">
+      Upload field photographs (JPG, JPEG, PNG up to 10 MB) to automatically extract EXIF GPS coordinates or record coordinates manually.
+    </p>
+  </div>
+  <a href="{% url 'imagery:gallery' %}" class="btn btn-outline-success btn-sm">
+    <i class="bi bi-images me-1"></i> View Image Gallery
+  </a>
+</div>
+
+<div class="row g-4">
+  <!-- Upload Form -->
+  <div class="col-lg-7">
+    <div class="ws-card p-4">
+      <form method="post" enctype="multipart/form-data" id="imageUploadForm" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger small" role="alert">
+            {{ form.non_field_errors }}
+          </div>
+        {% endif %}
+
+        <div class="mb-3">
+          <label for="{{ form.title.id_for_label }}" class="form-label fw-semibold small">
+            {{ form.title.label }} <span class="text-danger">*</span>
+          </label>
+          {{ form.title }}
+          {% for error in form.title.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="mb-3">
+          <label for="{{ form.category.id_for_label }}" class="form-label fw-semibold small">
+            {{ form.category.label }} <span class="text-danger">*</span>
+          </label>
+          {{ form.category }}
+          {% for error in form.category.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="mb-3">
+          <label for="{{ form.description.id_for_label }}" class="form-label fw-semibold small">
+            {{ form.description.label }}
+          </label>
+          {{ form.description }}
+          {% for error in form.description.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="mb-3">
+          <label for="{{ form.image.id_for_label }}" class="form-label fw-semibold small">
+            {{ form.image.label }} <span class="text-danger">*</span>
+          </label>
+          {{ form.image }}
+          <div class="form-text">Accepted formats: JPG, JPEG, PNG &bull; Maximum file size: 10 MB.</div>
+          <div id="imageSizeWarning" class="alert alert-warning small mt-2 d-none" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            Selected file exceeds 10 MB and will be rejected on upload.
+          </div>
+          {% for error in form.image.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="border rounded-3 p-3 bg-light mb-4">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <span class="fw-semibold small text-success">
+              <i class="bi bi-geo-alt-fill me-1"></i> Geographical Coordinates &amp; Interactive Location Picker
+            </span>
+            <span id="locationSourceBadge" class="badge text-bg-secondary">Not Selected</span>
+          </div>
+          <p class="text-muted small mb-3">
+            When you select an image, EXIF GPS coordinates (if present) are automatically extracted and shown on the map. Otherwise, click anywhere on the map, drag the pin, or type Latitude (-90 to 90) and Longitude (-180 to 180) manually.
+          </p>
+
+          <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+              <label for="{{ form.latitude.id_for_label }}" class="form-label fw-semibold small">
+                {{ form.latitude.label }}
+              </label>
+              {{ form.latitude }}
+              {% for error in form.latitude.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+            <div class="col-sm-6">
+              <label for="{{ form.longitude.id_for_label }}" class="form-label fw-semibold small">
+                {{ form.longitude.label }}
+              </label>
+              {{ form.longitude }}
+              {% for error in form.longitude.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div id="selectedCoordsReadout" class="small fw-semibold text-dark">
+              No location selected &mdash; click the map or enter coordinates.
+            </div>
+            <button type="button" id="resetLocationBtn" class="btn btn-sm btn-outline-secondary">
+              <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Location
+            </button>
+          </div>
+
+          <div id="pickerTileWarning" class="alert alert-warning small py-2 px-3 mb-2 d-none" role="alert"></div>
+          <div
+            id="locationPickerMap"
+            class="ws-leaflet-picker"
+            data-extract-url="{% url 'imagery:extract_exif' %}"
+            aria-label="Interactive location picker map"
+          ></div>
+          <div id="exifExtractionStatus" class="small text-muted mt-2"></div>
+        </div>
+
+        <div id="uploadProgressBox" class="d-none mb-3">
+          <div class="progress" style="height: 8px;">
+            <div class="progress-bar progress-bar-striped progress-bar-animated bg-success" style="width: 100%"></div>
+          </div>
+          <div class="small text-muted mt-1">Uploading image and reading EXIF GPS metadata...</div>
+        </div>
+
+        <button type="submit" id="uploadSubmitBtn" class="btn btn-ws-primary px-4 py-2 fw-semibold">
+          <i class="bi bi-cloud-arrow-up me-1"></i> Upload Image
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Live Preview & EXIF Guidance -->
+  <div class="col-lg-5">
+    <div class="ws-card p-4 mb-4">
+      <h2 class="h6 fw-bold mb-3">
+        <i class="bi bi-eye me-1 text-primary"></i> Image Preview
+      </h2>
+      <div id="imagePreviewBox" class="d-none text-center">
+        <img id="imagePreviewImg" src="" alt="Selected image preview" class="img-fluid rounded-3 border mb-2" style="max-height: 300px; object-fit: contain;">
+        <div id="imagePreviewMeta" class="small text-muted"></div>
+      </div>
+      <div class="text-muted small">
+        Select a JPG, JPEG, or PNG image on the left to preview it here before submitting.
+      </div>
+    </div>
+
+    <div class="ws-card p-4 border-start border-4 border-success">
+      <h2 class="h6 fw-bold mb-2">How GPS Extraction Works</h2>
+      <ul class="small text-muted mb-0 d-grid gap-2 ps-3">
+        <li>Validates file header &amp; dimensions with Pillow (never trusts file extensions alone).</li>
+        <li>Extracts EXIF GPS Latitude, Longitude, N/S/E/W hemisphere signs, and capture timestamp.</li>
+        <li>Converts DMS coordinates into decimal degrees and tags provenance as <strong>Automatic (EXIF GPS)</strong> or <strong>Manual Entry</strong>.</li>
+        <li>Never invents fake GPS coordinates when metadata is absent.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="{% static 'js/map_layers.js' %}"></script>
+<script src="{% static 'js/location_picker.js' %}"></script>
+{% endblock %}

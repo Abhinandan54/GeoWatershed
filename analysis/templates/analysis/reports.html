@@ -1,0 +1,305 @@
+{% extends "dashboard_base.html" %}
+{% load static %}
+
+{% block title %}Reports &amp; Results | GeoWatershed{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Reports &amp; Project Results</h1>
+    <p class="text-muted small mb-0">
+      Study Area: <strong>{{ study_area }}</strong> &bull; Generate PDF reports, export CSV/GeoJSON data, and print watershed maps.
+    </p>
+  </div>
+  <a href="{% url 'analysis:print_map' %}{% if analysis.selected_boundary %}?boundary={{ analysis.selected_boundary.feature_id|urlencode }}{% endif %}" class="btn btn-ws-accent btn-sm">
+    <i class="bi bi-printer-fill me-1"></i> Print Map
+  </a>
+</div>
+
+<!-- 1. Reports Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Uploaded Datasets</div>
+      <div class="ws-stat-value">{{ analysis.summary_counts.total_datasets }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Water-Body Features</div>
+      <div class="ws-stat-value text-primary">{{ analysis.summary_counts.total_water_bodies }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Drainage Features</div>
+      <div class="ws-stat-value text-info">{{ analysis.summary_counts.total_drainage }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Geotagged Photos</div>
+      <div class="ws-stat-value text-success">{{ analysis.summary_counts.total_geotagged_photos }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Watershed Boundaries</div>
+      <div class="ws-stat-value">{{ analysis.summary_counts.total_boundaries }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Spatial Results</div>
+      <div class="ws-stat-value {% if analysis.spatial_results %}text-success{% else %}text-muted{% endif %}">
+        {% if analysis.spatial_results %}Ready{% else %}0{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if not analysis.selected_boundary %}
+  <div class="alert alert-warning small mb-4" role="alert">
+    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+    <strong>Watershed boundary dataset is unavailable.</strong> Generated PDF, CSV, and GeoJSON exports will include all currently available datasets and geotagged photographs without calculating watershed area or claiming watershed delineation.
+  </div>
+{% endif %}
+
+<!-- Export Status Feedback Banner -->
+<div id="exportStatusAlert" class="alert d-none small mb-4" role="alert"></div>
+
+<!-- 8. Export Actions Panel -->
+<div class="ws-card p-4 mb-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Generate &amp; Export Reports</h2>
+      <p class="text-muted small mb-0">All downloads reflect your actual stored database records and valid geospatial calculations.</p>
+    </div>
+    {% if analysis.selectable_boundaries %}
+      <form method="get" class="d-flex gap-2 align-items-center">
+        <select name="boundary" class="form-select form-select-sm" aria-label="Boundary for report">
+          {% for b in analysis.selectable_boundaries %}
+            <option value="{{ b.feature_id }}" {% if analysis.selected_boundary and analysis.selected_boundary.feature_id == b.feature_id %}selected{% endif %}>
+              {{ b.name }}
+            </option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-outline-secondary">Select</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="row g-3">
+    <!-- PDF Report -->
+    <div class="col-md-6 col-xl-3">
+      <div class="p-3 rounded border bg-light h-100 d-flex flex-column justify-content-between">
+        <div>
+          <h3 class="h6 fw-bold mb-1"><i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> PDF Report</h3>
+          <p class="text-muted small mb-3">Complete academic report for {{ study_area }} with charts, methodology, and tables.</p>
+        </div>
+        <a
+          href="{% url 'analysis:export_pdf' %}{% if analysis.selected_boundary %}?boundary={{ analysis.selected_boundary.feature_id|urlencode }}{% endif %}"
+          class="btn btn-ws-primary w-100"
+          data-export-download="PDF Report"
+          data-refresh-history="true"
+        >
+          <i class="bi bi-file-earmark-pdf me-1"></i> Generate PDF Report
+        </a>
+      </div>
+    </div>
+
+    <!-- CSV Export -->
+    <div class="col-md-6 col-xl-3">
+      <div class="p-3 rounded border bg-light h-100 d-flex flex-column justify-content-between">
+        <div>
+          <h3 class="h6 fw-bold mb-1"><i class="bi bi-filetype-csv text-success me-1"></i> CSV Export</h3>
+          <p class="text-muted small mb-3">Download tabular summaries for datasets, water bodies, drainage, photos, or spatial metrics.</p>
+        </div>
+        <div class="dropdown">
+          <button class="btn btn-outline-success dropdown-toggle w-100 fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-download me-1"></i> Download CSV
+          </button>
+          <ul class="dropdown-menu w-100 shadow-sm">
+            <li><a class="dropdown-item" href="{% url 'analysis:export_csv' %}?type=datasets" data-export-download="Datasets CSV">Uploaded Datasets</a></li>
+            <li><a class="dropdown-item" href="{% url 'analysis:export_csv' %}?type=water_bodies" data-export-download="Water Bodies CSV">Water-Body Features</a></li>
+            <li><a class="dropdown-item" href="{% url 'analysis:export_csv' %}?type=drainage" data-export-download="Drainage CSV">Drainage Features</a></li>
+            <li><a class="dropdown-item" href="{% url 'analysis:export_csv' %}?type=photos" data-export-download="Geotagged Photos CSV">Geotagged Photographs</a></li>
+            <li><a class="dropdown-item" href="{% url 'analysis:export_csv' %}?type=spatial_analysis{% if analysis.selected_boundary %}&boundary={{ analysis.selected_boundary.feature_id|urlencode }}{% endif %}" data-export-download="Spatial Analysis CSV">Spatial Analysis Results</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- GeoJSON Export -->
+    <div class="col-md-6 col-xl-3">
+      <div class="p-3 rounded border bg-light h-100 d-flex flex-column justify-content-between">
+        <div>
+          <h3 class="h6 fw-bold mb-1"><i class="bi bi-filetype-json text-primary me-1"></i> GeoJSON Export</h3>
+          <p class="text-muted small mb-3">Export valid WGS84 (EPSG:4326) geometries for GIS software like QGIS.</p>
+        </div>
+        <div class="dropdown">
+          <button class="btn btn-outline-primary dropdown-toggle w-100 fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-box-arrow-up-right me-1"></i> Export GeoJSON
+          </button>
+          <ul class="dropdown-menu w-100 shadow-sm">
+            <li><a class="dropdown-item" href="{% url 'analysis:export_geojson' %}?type=all_datasets" data-export-download="All Datasets GeoJSON">All Uploaded Datasets</a></li>
+            <li><a class="dropdown-item" href="{% url 'analysis:export_geojson' %}?type=watershed_boundaries" data-export-download="Watershed Boundaries GeoJSON">Watershed Boundaries</a></li>
+            <li><a class="dropdown-item" href="{% url 'analysis:export_geojson' %}?type=water_bodies" data-export-download="Water Bodies GeoJSON">Water Bodies</a></li>
+            <li><a class="dropdown-item" href="{% url 'analysis:export_geojson' %}?type=drainage" data-export-download="Drainage Network GeoJSON">Drainage Network</a></li>
+            <li><a class="dropdown-item" href="{% url 'analysis:export_geojson' %}?type=photos" data-export-download="Geotagged Photo Points GeoJSON">Geotagged Photo Points</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Printable Map -->
+    <div class="col-md-6 col-xl-3">
+      <div class="p-3 rounded border bg-light h-100 d-flex flex-column justify-content-between">
+        <div>
+          <h3 class="h6 fw-bold mb-1"><i class="bi bi-map-fill text-primary me-1"></i> Map Report</h3>
+          <p class="text-muted small mb-3">Open a printable map sheet with legend, scale bar, North arrow, and CRS metadata.</p>
+        </div>
+        <a href="{% url 'analysis:print_map' %}{% if analysis.selected_boundary %}?boundary={{ analysis.selected_boundary.feature_id|urlencode }}{% endif %}" class="btn btn-ws-accent w-100">
+          <i class="bi bi-printer me-1"></i> Print Map
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 6. Visual Charts & Results -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="ws-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-1">Dataset Category, Water &amp; Drainage Counts</h2>
+      <p class="text-muted small mb-3">Actual feature counts stored across your uploaded GeoJSON datasets</p>
+      {% if analysis.summary_counts.total_datasets > 0 %}
+        <div style="height: 270px;">
+          <canvas id="reportsCategoryChart"></canvas>
+        </div>
+      {% else %}
+        <div class="text-center py-5 bg-light rounded border small text-muted">
+          No geographical dataset features available to chart.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="ws-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-1">Area &amp; Length Measurements</h2>
+      <p class="text-muted small mb-3">WGS84 geodesic measurements where valid polygons or lines exist</p>
+      {% if has_area_or_length %}
+        <div style="height: 270px;">
+          <canvas id="reportsMeasurementsChart"></canvas>
+        </div>
+      {% else %}
+        <div class="text-center py-5 px-3 bg-light rounded border small text-muted">
+          <i class="bi bi-info-circle d-block fs-4 mb-2 text-primary"></i>
+          Area and length measurements are unavailable until a valid watershed boundary or drainage network GeoJSON dataset is uploaded.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Dataset Sources & Generated Report History -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="ws-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-1">Available Datasets for Export</h2>
+      <p class="text-muted small mb-3">Export individual GeoJSON datasets privately owned by your account</p>
+      {% if analysis.dataset_records %}
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle small mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Dataset</th>
+                <th>Category</th>
+                <th>Features</th>
+                <th class="text-end">Export</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rec in analysis.dataset_records %}
+                <tr>
+                  <td class="fw-semibold">{{ rec.dataset.name }}</td>
+                  <td>{{ rec.dataset.get_category_display }}</td>
+                  <td>{{ rec.valid_feature_count }}</td>
+                  <td class="text-end">
+                    <a
+                      href="{% url 'analysis:export_geojson' %}?type=dataset&dataset_id={{ rec.dataset.pk }}"
+                      class="btn btn-sm btn-outline-primary py-0 px-2"
+                      data-export-download="{{ rec.dataset.name }} GeoJSON"
+                    >
+                      <i class="bi bi-download me-1"></i>GeoJSON
+                    </a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="text-center py-4 bg-light rounded border small text-muted">
+          No datasets uploaded yet.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="ws-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-1">Generated PDF Report History</h2>
+      <p class="text-muted small mb-3">Log of PDF reports generated under your account</p>
+      {% if saved_reports %}
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle small mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Title</th>
+                <th>Counts (DS / WB / Photos)</th>
+                <th>Generated</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rep in saved_reports %}
+                <tr>
+                  <td class="fw-semibold">
+                    {{ rep.title }}
+                    {% if rep.selected_boundary_name %}
+                      <div class="text-muted" style="font-size: 0.75rem;">Boundary: {{ rep.selected_boundary_name }}</div>
+                    {% endif %}
+                  </td>
+                  <td>{{ rep.total_datasets }} / {{ rep.total_water_bodies }} / {{ rep.total_photos }}</td>
+                  <td class="text-muted">{{ rep.created_at|date:"M j, Y, g:i a" }}</td>
+                  <td class="text-end">
+                    <form method="post" action="{% url 'analysis:delete_report' rep.pk %}" class="d-inline">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Remove log entry">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="text-center py-4 bg-light rounded border small text-muted">
+          No PDF reports generated yet. Click <strong>Generate PDF Report</strong> above to create your first report.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{{ reports_chart_payload|json_script:"reports-chart-payload" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+<script src="{% static 'js/reports.js' %}"></script>
+{% endblock %}

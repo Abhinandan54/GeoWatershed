@@ -1,0 +1,509 @@
+{% extends "dashboard_base.html" %}
+{% load static %}
+
+{% block title %}Watershed Analysis | GeoWatershed{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Watershed Analysis</h1>
+    <p class="text-muted small mb-0">
+      Spatial analysis of water bodies, drainage networks, land-use layers, watershed boundaries, and geotagged field photographs using WGS84 geodesic calculations.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'gis_maps:visualization' %}#uploadDatasetCard" class="btn btn-ws-primary btn-sm">
+      <i class="bi bi-cloud-arrow-up me-1"></i> Upload GeoJSON Dataset
+    </a>
+    <a href="{% url 'imagery:upload' %}" class="btn btn-outline-success btn-sm">
+      <i class="bi bi-camera me-1"></i> Upload Image
+    </a>
+  </div>
+</div>
+
+<!-- 1. Watershed Analysis Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Available Datasets</div>
+      <div class="ws-stat-value">{{ analysis.summary_counts.total_datasets }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Water-Body Features</div>
+      <div class="ws-stat-value text-primary">{{ analysis.summary_counts.total_water_bodies }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Drainage Features</div>
+      <div class="ws-stat-value text-info">{{ analysis.summary_counts.total_drainage }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Geotagged Photos</div>
+      <div class="ws-stat-value text-success">{{ analysis.summary_counts.total_geotagged_photos }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Watershed Boundaries</div>
+      <div class="ws-stat-value">{{ analysis.summary_counts.total_boundaries }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Land-Use Features</div>
+      <div class="ws-stat-value text-success">{{ analysis.summary_counts.total_land_use }}</div>
+    </div>
+  </div>
+</div>
+
+{% if analysis.skipped_invalid_geoms > 0 %}
+  <div class="alert alert-warning small mb-4" role="alert">
+    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+    {{ analysis.skipped_invalid_geoms }} feature{{ analysis.skipped_invalid_geoms|pluralize }} had empty or unrepairable geometry and were excluded from spatial calculations.
+  </div>
+{% endif %}
+
+<!-- 5 & 6. Watershed Boundary & Spatial Analysis -->
+<div class="ws-card p-4 mb-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
+    <div>
+      <h2 class="h5 fw-bold mb-1">
+        <i class="bi bi-bounding-box text-primary me-1"></i> Watershed Boundary &amp; Spatial Analysis
+      </h2>
+      <p class="text-muted small mb-0">
+        WGS84 ellipsoidal geodesic area/length calculations and point-in-polygon spatial containment.
+      </p>
+    </div>
+    {% if analysis.selectable_boundaries %}
+      <form method="get" class="d-flex flex-wrap gap-2 align-items-center">
+        {% if analysis.water_class_filter %}
+          <input type="hidden" name="water_class" value="{{ analysis.water_class_filter }}">
+        {% endif %}
+        <select name="boundary" class="form-select form-select-sm" style="min-width: 240px;" aria-label="Select watershed boundary">
+          {% for b in analysis.selectable_boundaries %}
+            <option value="{{ b.feature_id }}" {% if analysis.selected_boundary and analysis.selected_boundary.feature_id == b.feature_id %}selected{% endif %}>
+              {{ b.name }} ({{ b.dataset_name }})
+            </option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-ws-primary">Analyze Boundary</button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if analysis.selected_boundary and analysis.spatial_results %}
+    <div class="row g-3 mb-4">
+      <div class="col-sm-6 col-lg-3">
+        <div class="p-3 rounded border bg-light h-100">
+          <div class="small text-muted fw-semibold">Boundary Geodesic Area</div>
+          <div class="fs-5 fw-bold text-primary">
+            {% if analysis.spatial_results.area_sq_km is not None %}
+              {{ analysis.spatial_results.area_sq_km }} km&sup2;
+            {% else %}
+              Unavailable
+            {% endif %}
+          </div>
+          {% if analysis.spatial_results.area_ha is not None %}
+            <div class="small text-muted">{{ analysis.spatial_results.area_ha }} hectares</div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="p-3 rounded border bg-light h-100">
+          <div class="small text-muted fw-semibold">Photos Inside Watershed</div>
+          <div class="fs-5 fw-bold text-success">{{ analysis.spatial_results.photos_inside_count }}</div>
+          <div class="small text-muted">{{ analysis.spatial_results.photos_outside_count }} outside boundary</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="p-3 rounded border bg-light h-100">
+          <div class="small text-muted fw-semibold">Water Bodies Inside</div>
+          <div class="fs-5 fw-bold text-primary">{{ analysis.spatial_results.water_inside_count }}</div>
+          <div class="small text-muted">Intersecting selected boundary</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="p-3 rounded border bg-light h-100">
+          <div class="small text-muted fw-semibold">Drainage Inside Watershed</div>
+          <div class="fs-5 fw-bold text-info">{{ analysis.spatial_results.drainage_inside_count }}</div>
+          <div class="small text-muted">Clipped length: {{ analysis.spatial_results.drainage_inside_length_km }} km</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <h3 class="h6 fw-bold mb-2">Selected Boundary Properties</h3>
+        {% if analysis.selected_boundary.properties %}
+          <div class="table-responsive" style="max-height: 220px;">
+            <table class="table table-sm table-bordered small mb-0">
+              <tbody>
+                {% for k, v in analysis.selected_boundary.properties.items %}
+                  <tr>
+                    <th class="bg-light w-40">{{ k }}</th>
+                    <td>{{ v }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">No attribute properties provided in this boundary feature.</p>
+        {% endif %}
+      </div>
+      <div class="col-lg-6">
+        <h3 class="h6 fw-bold mb-2">Geotagged Photos Within Watershed (Point-in-Polygon)</h3>
+        {% if analysis.spatial_results.photos_inside %}
+          <ul class="list-group list-group-flush small border rounded">
+            {% for photo in analysis.spatial_results.photos_inside %}
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                <span>
+                  <a href="{{ photo.detail_url }}" class="fw-semibold text-decoration-none">{{ photo.title }}</a>
+                  <span class="text-muted">({{ photo.category_label }})</span>
+                </span>
+                <code>{{ photo.latitude_display }}, {{ photo.longitude_display }}</code>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="small text-muted mb-0">No uploaded geotagged photographs fall inside this watershed boundary.</p>
+        {% endif %}
+      </div>
+    </div>
+  {% else %}
+    <div class="alert alert-warning mb-2" role="alert">
+      <i class="bi bi-exclamation-circle-fill me-2"></i>
+      <strong>Watershed boundary dataset is not available. Upload a valid watershed boundary dataset to perform this analysis.</strong>
+    </div>
+    <p class="small text-muted mb-0">
+      Note: Administrative boundaries (such as Natural Earth State Boundaries) are not treated as hydrological watershed boundaries, and watershed delineation requires suitable Digital Elevation Model (DEM) and flow-direction datasets.
+    </p>
+  {% endif %}
+</div>
+
+<!-- 7. Interactive Map for Watershed Analysis -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-4 order-2 order-lg-1">
+    <div class="ws-card p-3 mb-3">
+      <h2 class="h6 fw-bold mb-2">
+        <i class="bi bi-map text-primary me-1"></i> Base Map Layers
+      </h2>
+      <div class="btn-group btn-group-sm w-100 mb-2" role="group" aria-label="Analysis base map">
+        <button type="button" class="btn btn-ws-primary active" data-analysis-base="standard">Standard</button>
+        <button type="button" class="btn btn-outline-secondary" data-analysis-base="satellite">Satellite</button>
+        <button type="button" class="btn btn-outline-secondary" data-analysis-base="topographic">Topographic</button>
+      </div>
+      <div id="analysisBaseInfo" class="small text-muted">Active: Standard</div>
+    </div>
+
+    <div class="ws-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">
+          <i class="bi bi-layers-fill text-success me-1"></i> Analysis Overlays &amp; Legend
+        </h2>
+        <button type="button" id="analysisFitBtn" class="btn btn-sm btn-ws-accent">Fit View</button>
+      </div>
+      <div class="d-grid gap-2 mb-3">
+        {% for item in overlay_meta %}
+          <div class="d-flex align-items-center justify-content-between gap-2 p-2 rounded border bg-light">
+            <label class="form-check-label d-flex align-items-center gap-2 small mb-0 flex-grow-1" style="cursor: pointer;">
+              <input
+                type="checkbox"
+                class="form-check-input mt-0"
+                data-analysis-overlay="{{ item.key }}"
+                {% if item.count > 0 %}checked{% else %}disabled{% endif %}
+              >
+              <span
+                class="rounded-1 d-inline-block flex-shrink-0"
+                style="width: 14px; height: 14px; background-color: {{ item.fillColor }}; border: 2px solid {{ item.color }};"
+              ></span>
+              <span>{{ item.label }}</span>
+            </label>
+            <span class="badge text-bg-light border text-dark">{{ item.count }}</span>
+          </div>
+        {% endfor %}
+      </div>
+
+      <hr class="my-2">
+      <div class="d-flex align-items-center justify-content-between gap-2">
+        <label class="form-check-label d-flex align-items-center gap-2 small mb-0" style="cursor: pointer;">
+          <input type="checkbox" class="form-check-input mt-0" id="analysisTogglePhotos" {% if analysis.geotagged_photos %}checked{% else %}disabled{% endif %}>
+          <i class="bi bi-camera-fill text-success"></i>
+          <span>Geotagged Photos</span>
+        </label>
+        <span class="badge text-bg-light border text-dark">{{ analysis.geotagged_photos|length }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8 order-1 order-lg-2">
+    <div class="ws-card p-3 h-100 d-flex flex-column">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <span class="small text-muted">Click any geographical feature or photo marker to inspect properties.</span>
+        <span id="analysisMapLoading" class="badge text-bg-light border text-primary d-none">
+          <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Loading overlays...
+        </span>
+      </div>
+      <div id="analysisTileWarning" class="alert alert-warning small py-2 px-3 mb-2 d-none" role="alert"></div>
+      <div id="analysisMap" class="ws-leaflet-map flex-grow-1" aria-label="Watershed analysis interactive map"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 8. Charts Section -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="ws-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-1">Dataset Feature Distribution</h2>
+      <p class="text-muted small mb-3">Actual feature counts across uploaded dataset categories</p>
+      {% if analysis.summary_counts.total_datasets > 0 %}
+        <div style="height: 280px;">
+          <canvas id="analysisCategoryBarChart"></canvas>
+        </div>
+      {% else %}
+        <div class="text-center py-5 bg-light rounded border small text-muted">
+          No geographical datasets uploaded yet.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="ws-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-1">Water-Body Feature Classes</h2>
+      <p class="text-muted small mb-3">Classification breakdown from uploaded water-body attributes</p>
+      {% if analysis.summary_counts.total_water_bodies > 0 %}
+        <div style="height: 280px;">
+          <canvas id="analysisWaterPieChart"></canvas>
+        </div>
+      {% else %}
+        <div class="text-center py-5 bg-light rounded border small text-muted">
+          No water-body features uploaded yet.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- 2. Water Body Analysis -->
+<div class="ws-card p-4 mb-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+    <div>
+      <h2 class="h5 fw-bold mb-1">Water Body Analysis</h2>
+      <p class="text-muted small mb-0">
+        Total water-body features: <strong>{{ analysis.summary_counts.total_water_bodies }}</strong> &bull;
+        Water volume and unmeasured attributes are not fabricated.
+      </p>
+    </div>
+    {% if analysis.available_water_classes %}
+      <form method="get" class="d-flex gap-2 align-items-center">
+        {% if analysis.selected_boundary %}
+          <input type="hidden" name="boundary" value="{{ analysis.selected_boundary.feature_id }}">
+        {% endif %}
+        <select name="water_class" class="form-select form-select-sm" aria-label="Filter water-body class">
+          <option value="">All Feature Classes ({{ analysis.summary_counts.total_water_bodies }})</option>
+          {% for wc in analysis.available_water_classes %}
+            <option value="{{ wc }}" {% if analysis.water_class_filter == wc %}selected{% endif %}>{{ wc }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-ws-accent">Filter</button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if analysis.water_table_rows %}
+    <div class="table-responsive" style="max-height: 320px;">
+      <table class="table table-sm table-hover align-middle small mb-0">
+        <thead class="table-light sticky-top">
+          <tr>
+            <th>Name</th>
+            <th>Feature Class</th>
+            <th>Region / Admin</th>
+            <th>Dam Name</th>
+            <th>Geometry</th>
+            <th>Dataset</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in analysis.water_table_rows %}
+            <tr>
+              <td class="fw-semibold">{{ row.name }}</td>
+              <td>{{ row.feature_class }}</td>
+              <td>{{ row.admin }}</td>
+              <td>{{ row.dam_name }}</td>
+              <td><span class="badge text-bg-light border text-dark">{{ row.geom_type }}</span></td>
+              <td class="text-muted">{{ row.dataset_name }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if analysis.water_total_filtered > 50 %}
+      <div class="small text-muted mt-2">
+        Showing first 50 of {{ analysis.water_total_filtered }} matching water-body features for fast page loading.
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="alert alert-light border small text-muted mb-0">
+      No water-body features found. Upload a Water Bodies GeoJSON dataset (such as lakes or reservoirs) to inspect them here.
+    </div>
+  {% endif %}
+</div>
+
+<!-- 3 & 4. Drainage Network Analysis + Land & Land-Use Analysis -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="ws-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-1">Drainage Network Analysis</h2>
+      <p class="text-muted small mb-3">
+        Total drainage features: <strong>{{ analysis.summary_counts.total_drainage }}</strong>
+        {% if analysis.valid_drainage_length_count > 0 %}
+          &bull; Total geodesic length: <strong>{{ analysis.total_drainage_length_km }} km</strong>
+        {% else %}
+          &bull; Length: <span class="text-muted">Unavailable</span>
+        {% endif %}
+      </p>
+
+      {% if analysis.drainage_table_rows %}
+        <div class="table-responsive" style="max-height: 280px;">
+          <table class="table table-sm table-hover small mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Stream / River Name</th>
+                <th>Geometry</th>
+                <th>Length (km)</th>
+                <th>Dataset</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in analysis.drainage_table_rows %}
+                <tr>
+                  <td class="fw-semibold">{{ row.name }}</td>
+                  <td>{{ row.geom_type }}</td>
+                  <td>{% if row.length_km is not None %}{{ row.length_km }}{% else %}N/A{% endif %}</td>
+                  <td class="text-muted">{{ row.dataset_name }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="alert alert-light border small text-muted mb-0">
+          No river or drainage network dataset uploaded yet. Upload a GeoJSON dataset under <strong>Drainage Network</strong> to visualize streams and calculate geodesic line lengths.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="ws-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-1">Land &amp; Land-Use Analysis</h2>
+      <p class="text-muted small mb-3">
+        Strictly distinguishes detailed land-use classes from general or administrative reference polygons.
+      </p>
+
+      {% if not analysis.has_detailed_land_use %}
+        <div class="alert alert-info small mb-3" role="alert">
+          <i class="bi bi-info-circle-fill me-1"></i>
+          Detailed land-use datasets (Agricultural Land, Vegetation, Barren Land) are unavailable. General land or administrative polygons are never classified as agricultural land or vegetation.
+        </div>
+      {% endif %}
+
+      {% if analysis.large_region_notices %}
+        <div class="alert alert-warning small mb-3" role="alert">
+          <i class="bi bi-globe-americas me-1"></i>
+          <strong>Geographic Extent Notice (Non-Phagwara / Large Region):</strong>
+          <ul class="mb-0 mt-1 ps-3">
+            {% for notice in analysis.large_region_notices %}
+              <li>{{ notice }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+
+      <div class="table-responsive">
+        <table class="table table-sm align-middle small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Category &amp; Source Extent</th>
+              <th>Classification</th>
+              <th>Features</th>
+              <th>Geodesic Area (km&sup2;)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in analysis.land_breakdown %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ row.label }}</div>
+                  {% if row.dataset_names %}
+                    <div class="text-muted" style="font-size: 0.75rem;">
+                      Source: {{ row.dataset_names|join:", " }}
+                      {% if row.admin_regions %} &bull; {{ row.admin_regions|join:", " }}{% endif %}
+                    </div>
+                  {% endif %}
+                  {% if row.bounds_wgs84 %}
+                    <div class="text-muted" style="font-size: 0.74rem;">
+                      WGS84 Extent: Lon {{ row.bounds_wgs84.0 }}&deg;..{{ row.bounds_wgs84.2 }}&deg;, Lat {{ row.bounds_wgs84.1 }}&deg;..{{ row.bounds_wgs84.3 }}&deg;
+                    </div>
+                  {% endif %}
+                  {% if row.is_large_region or not row.overlaps_study_area %}
+                    {% if row.feature_count > 0 %}
+                      <span class="badge text-bg-warning text-dark mt-1">Large / External Region (Not Phagwara)</span>
+                    {% endif %}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if row.is_detailed_land_use %}
+                    <span class="badge text-bg-success">Land-Use Cover</span>
+                  {% else %}
+                    <span class="badge text-bg-secondary">General / Reference</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {{ row.feature_count }}
+                  {% if row.inside_watershed_count is not None %}
+                    <div class="text-muted" style="font-size: 0.72rem;">{{ row.inside_watershed_count }} in basin</div>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if row.area_sq_km is not None %}
+                    {{ row.area_sq_km }}
+                  {% else %}
+                    <span class="text-muted">Unavailable</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{{ overlay_meta|json_script:"analysis-overlay-meta" }}
+{{ analysis.geotagged_photos|json_script:"analysis-photo-markers" }}
+{{ analysis.chart_payload|json_script:"analysis-chart-payload" }}
+<script id="analysis-map-config" type="application/json">
+  {
+    "waterClassFilter": "{{ analysis.water_class_filter|escapejs }}",
+    "selectedBoundaryId": "{% if analysis.selected_boundary %}{{ analysis.selected_boundary.feature_id|escapejs }}{% endif %}"
+  }
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+<script src="{% static 'js/map_layers.js' %}"></script>
+<script src="{% static 'js/watershed_analysis.js' %}"></script>
+{% endblock %}

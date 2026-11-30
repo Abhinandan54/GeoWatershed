@@ -1,0 +1,403 @@
+:root {
+  --ws-green-deep: #144d33;
+  --ws-green-primary: #247a4d;
+  --ws-green-soft: #e8f5ee;
+  --ws-blue-deep: #0b4f6c;
+  --ws-blue-primary: #146c94;
+  --ws-blue-soft: #e7f3f9;
+  --ws-bg: #f4f8f6;
+  --ws-surface: #ffffff;
+  --ws-text: #1e293b;
+  --ws-muted: #5b6b7c;
+  --ws-border: #d7e5dd;
+  --ws-sidebar-width: 268px;
+}
+
+body {
+  background-color: var(--ws-bg);
+  color: var(--ws-text);
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Public Navbar & Hero */
+.ws-navbar {
+  background: linear-gradient(90deg, var(--ws-green-deep) 0%, var(--ws-green-primary) 55%, var(--ws-blue-primary) 100%);
+  box-shadow: 0 2px 10px rgba(20, 77, 51, 0.16);
+}
+
+.ws-hero {
+  background: linear-gradient(135deg, var(--ws-green-deep) 0%, var(--ws-green-primary) 50%, var(--ws-blue-primary) 100%);
+  color: #ffffff;
+  border-radius: 1rem;
+  box-shadow: 0 10px 25px rgba(20, 77, 51, 0.16);
+}
+
+.ws-badge-soft {
+  background-color: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+}
+
+/* Cards & Icons */
+.ws-card {
+  background-color: var(--ws-surface);
+  border: 1px solid var(--ws-border);
+  border-radius: 0.85rem;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ws-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(20, 77, 51, 0.08);
+}
+
+.ws-icon-pill {
+  width: 44px;
+  height: 44px;
+  border-radius: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+}
+
+.ws-icon-blue {
+  background-color: var(--ws-blue-soft);
+  color: var(--ws-blue-deep);
+}
+
+.ws-icon-green {
+  background-color: var(--ws-green-soft);
+  color: var(--ws-green-deep);
+}
+
+.ws-footer {
+  margin-top: auto;
+  background-color: var(--ws-surface);
+  border-top: 1px solid var(--ws-border);
+  color: var(--ws-muted);
+}
+
+/* Auth Pages */
+.ws-auth-wrapper {
+  min-height: calc(100vh - 130px);
+  display: flex;
+  align-items: center;
+  padding: 2rem 0;
+}
+
+.ws-auth-card {
+  background-color: var(--ws-surface);
+  border: 1px solid var(--ws-border);
+  border-radius: 1rem;
+  box-shadow: 0 12px 30px rgba(20, 77, 51, 0.08);
+  overflow: hidden;
+}
+
+.ws-auth-header {
+  background: linear-gradient(135deg, var(--ws-green-deep) 0%, var(--ws-blue-primary) 100%);
+  color: #ffffff;
+  padding: 1.5rem 1.75rem;
+}
+
+.btn-ws-primary {
+  background-color: var(--ws-green-deep);
+  border-color: var(--ws-green-deep);
+  color: #ffffff;
+}
+
+.btn-ws-primary:hover,
+.btn-ws-primary:focus {
+  background-color: var(--ws-green-primary);
+  border-color: var(--ws-green-primary);
+  color: #ffffff;
+}
+
+.btn-ws-accent {
+  background-color: var(--ws-blue-primary);
+  border-color: var(--ws-blue-primary);
+  color: #ffffff;
+}
+
+.btn-ws-accent:hover,
+.btn-ws-accent:focus {
+  background-color: var(--ws-blue-deep);
+  border-color: var(--ws-blue-deep);
+  color: #ffffff;
+}
+
+/* Dashboard Shell */
+.ws-dashboard-shell {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--ws-bg);
+}
+
+.ws-sidebar {
+  width: var(--ws-sidebar-width);
+  background: linear-gradient(180deg, var(--ws-green-deep) 0%, #103d29 100%);
+  color: #ffffff;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ws-sidebar-brand {
+  padding: 1.15rem 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ws-sidebar-nav .nav-link,
+.ws-sidebar-logout-btn {
+  color: rgba(255, 255, 255, 0.85);
+  border-radius: 0.6rem;
+  padding: 0.62rem 0.9rem;
+  margin-bottom: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.93rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+}
+
+.ws-sidebar-nav .nav-link:hover,
+.ws-sidebar-logout-btn:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.ws-sidebar-nav .nav-link.active {
+  background-color: var(--ws-blue-primary);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.15);
+}
+
+.ws-phase-pill {
+  font-size: 0.68rem;
+  padding: 0.18rem 0.45rem;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #e2f5ea;
+  font-weight: 500;
+}
+
+.ws-dashboard-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ws-topbar {
+  background-color: var(--ws-surface);
+  border-bottom: 1px solid var(--ws-border);
+  padding: 0.75rem 1.25rem;
+}
+
+.ws-map-placeholder {
+  background:
+    radial-gradient(circle at 25% 30%, rgba(20, 108, 148, 0.12), transparent 50%),
+    radial-gradient(circle at 75% 70%, rgba(36, 122, 77, 0.14), transparent 50%),
+    linear-gradient(180deg, #f8fcfa 0%, #edf6f9 100%);
+  border: 2px dashed #b7d4c4;
+  border-radius: 0.85rem;
+  min-height: 250px;
+}
+
+.ws-stat-value {
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: var(--ws-green-deep);
+  line-height: 1.1;
+}
+
+.form-control:focus {
+  border-color: var(--ws-blue-primary);
+  box-shadow: 0 0 0 0.2rem rgba(20, 108, 148, 0.18);
+}
+
+@media (min-width: 992px) {
+  .ws-sidebar-desktop {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+}
+
+/* Interactive Leaflet Maps */
+.ws-leaflet-map {
+  width: 100%;
+  height: 560px;
+  border-radius: 0.75rem;
+  border: 1px solid var(--ws-border);
+  z-index: 1;
+}
+
+.ws-leaflet-mini {
+  width: 100%;
+  height: 270px;
+  border-radius: 0.75rem;
+  border: 1px solid var(--ws-border);
+  z-index: 1;
+}
+
+.ws-leaflet-dashboard {
+  width: 100%;
+  height: 430px;
+  border-radius: 0.75rem;
+  border: 1px solid var(--ws-border);
+  z-index: 1;
+}
+
+.ws-leaflet-picker {
+  width: 100%;
+  height: 340px;
+  border-radius: 0.75rem;
+  border: 1px solid var(--ws-border);
+  cursor: crosshair;
+  z-index: 1;
+}
+
+.ws-leaflet-detail {
+  width: 100%;
+  height: 360px;
+  border-radius: 0.75rem;
+  border: 1px solid var(--ws-border);
+  z-index: 1;
+}
+
+.ws-leaflet-print {
+  width: 100%;
+  height: 500px;
+  border-radius: 0.75rem;
+  border: 1px solid var(--ws-border);
+  z-index: 1;
+}
+
+.ws-north-arrow {
+  position: absolute;
+  top: 12px;
+  left: 56px;
+  z-index: 500;
+  background-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--ws-border);
+  border-radius: 0.5rem;
+  padding: 0.3rem 0.55rem;
+  text-align: center;
+  color: var(--ws-green-deep);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);
+  pointer-events: none;
+}
+
+@media print {
+  .ws-sidebar,
+  .ws-topbar,
+  .ws-footer,
+  .ws-no-print {
+    display: none !important;
+  }
+
+  .ws-dashboard-shell {
+    display: block !important;
+  }
+
+  .ws-print-sheet {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  .ws-leaflet-print {
+    height: 440px !important;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .ws-leaflet-map {
+    height: 400px;
+  }
+
+  .ws-leaflet-dashboard {
+    height: 320px;
+  }
+
+  .ws-leaflet-picker,
+  .ws-leaflet-detail {
+    height: 280px;
+  }
+}
+
+.ws-filter-btn {
+  border: 1px solid var(--ws-border);
+  background-color: var(--ws-surface);
+  color: var(--ws-text);
+}
+
+.ws-filter-btn:hover {
+  background-color: var(--ws-green-soft);
+  border-color: var(--ws-green-primary);
+}
+
+.ws-filter-btn.active {
+  background-color: var(--ws-green-deep);
+  border-color: var(--ws-green-deep);
+  color: #ffffff;
+}
+
+.ws-legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.2);
+}
+
+.ws-custom-pin-wrapper {
+  background: transparent;
+  border: 0;
+}
+
+.ws-custom-pin {
+  width: 24px;
+  height: 24px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px auto 0;
+}
+
+.ws-custom-pin-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  transform: rotate(45deg);
+}
+
+.ws-map-popup {
+  min-width: 200px;
+}
+
+.ws-popup-thumb {
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  display: block;
+}

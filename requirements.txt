@@ -1,0 +1,19 @@
+# Phase 1: Core Django & Environment Configuration
+Django==6.1.3
+python-dotenv==1.2.4
+
+# Phase 3: Image Handling & EXIF GPS Extraction
+Pillow==13.0.0
+ExifRead==3.5.1
+
+# Phase 4-6: Geospatial Processing, Maps & Analysis
+geopandas==1.2.0
+shapely==2.2.0
+pyproj==3.8.0
+# Phase 7: Reporting & PDF Generation
+reportlab==5.1.2
+
+# Optional future geospatial extensions
+# folium
+# rasterio
+# djangorestframework

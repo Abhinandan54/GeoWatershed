@@ -1,0 +1,25 @@
+# Python & Virtual Environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Environment & Local Database
+.env
+db.sqlite3
+*.sqlite3-journal
+
+# Media & Collected Static Files
+media/
+staticfiles/
+
+# Raw external GIS bundles exceeding GitHub file limits
+Natural_Earth_quick_start/
+basin_cwc_geojson/WRIS_Watersheld.GeoJSON
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,27 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}{{ module.title }} | GeoWatershed{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-4">
+  <div class="col-lg-8">
+    <div class="ws-card p-4 p-lg-5 text-center">
+      <div class="ws-icon-pill ws-icon-blue mx-auto mb-3" style="width: 60px; height: 60px; font-size: 1.6rem;">
+        <i class="bi {{ module.icon }}"></i>
+      </div>
+      <span class="badge text-bg-primary rounded-pill px-3 py-2 mb-3">
+        Scheduled for {{ module.phase }}
+      </span>
+      <h1 class="h3 fw-bold mb-2">{{ module.title }}</h1>
+      <p class="text-muted mb-4">{{ module.description }}</p>
+      <div class="alert alert-info text-start small mb-4">
+        <i class="bi bi-info-circle-fill me-2"></i>
+        This module is a navigation placeholder while <strong>Phase 2 (User Authentication &amp; Dashboard)</strong> is active. No dummy or simulated geospatial outputs are displayed here.
+      </div>
+      <a href="{% url 'core:dashboard' %}" class="btn btn-ws-primary px-4">
+        <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

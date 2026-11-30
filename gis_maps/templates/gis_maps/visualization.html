@@ -1,0 +1,405 @@
+{% extends "dashboard_base.html" %}
+{% load static %}
+
+{% block title %}Geospatial Visualization | GeoWatershed{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Geospatial Visualization</h1>
+    <p class="text-muted small mb-0">
+      Upload GeoJSON datasets (WGS84 / EPSG:4326), toggle watershed feature overlays, and inspect real feature statistics.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="#uploadDatasetCard" class="btn btn-ws-primary btn-sm">
+      <i class="bi bi-cloud-arrow-up me-1"></i> Upload GeoJSON
+    </a>
+    <a href="{% url 'gis_maps:interactive_map' %}" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-geo-alt me-1"></i> Image Map
+    </a>
+  </div>
+</div>
+
+<!-- Real Feature Statistics Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Uploaded Datasets</div>
+      <div class="ws-stat-value">{{ total_datasets }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Total Features</div>
+      <div class="ws-stat-value">{{ total_features }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Water Bodies</div>
+      <div class="ws-stat-value text-primary">{{ counts_by_category.WATER_BODIES }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Agricultural Land</div>
+      <div class="ws-stat-value text-success">{{ counts_by_category.AGRICULTURAL_LAND }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Vegetation</div>
+      <div class="ws-stat-value">{{ counts_by_category.VEGETATION }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ws-card p-3 h-100">
+      <div class="text-muted small fw-semibold mb-1">Barren Land</div>
+      <div class="ws-stat-value text-warning">{{ counts_by_category.BARREN_LAND }}</div>
+    </div>
+  </div>
+</div>
+
+{% if total_datasets == 0 %}
+  <div class="ws-card p-4 mb-4 border-start border-4 border-primary">
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+      <div>
+        <h2 class="h6 fw-bold mb-1">No Geospatial Datasets Uploaded Yet</h2>
+        <p class="text-muted small mb-0">
+          Upload a valid GeoJSON file (<code>.geojson</code> or <code>.json</code> in WGS84 longitude/latitude EPSG:4326) below to display watershed boundaries, drainage networks, water bodies, vegetation, agricultural land, or barren land overlays.
+        </p>
+      </div>
+      <a href="#uploadDatasetCard" class="btn btn-sm btn-ws-primary flex-shrink-0">Upload First Dataset</a>
+    </div>
+  </div>
+{% endif %}
+
+<!-- Map + Overlay Controls -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-4 order-2 order-lg-1">
+    <!-- Base Map Selector (Distinct from Data Overlays) -->
+    <div class="ws-card p-3 mb-3">
+      <h2 class="h6 fw-bold mb-2">
+        <i class="bi bi-map text-primary me-1"></i> Base Map Layer
+      </h2>
+      <p class="text-muted small mb-2">Background reference map (separate from geospatial data overlays):</p>
+      <div class="btn-group btn-group-sm w-100" role="group" aria-label="Base map selector">
+        <button type="button" class="btn btn-ws-primary active" data-viz-base="standard">Standard</button>
+        <button type="button" class="btn btn-outline-secondary" data-viz-base="satellite">Satellite</button>
+        <button type="button" class="btn btn-outline-secondary" data-viz-base="topographic">Topographic</button>
+      </div>
+      <div id="vizBaseLayerInfo" class="small text-muted mt-2">
+        Active: OpenStreetMap Standard
+      </div>
+    </div>
+
+    <!-- Toggleable Geospatial Overlays & Legend -->
+    <div class="ws-card p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">
+          <i class="bi bi-layers-fill text-success me-1"></i> Geospatial Data Overlays
+        </h2>
+        <button type="button" id="vizFitAllBtn" class="btn btn-sm btn-ws-accent">
+          <i class="bi bi-arrows-fullscreen me-1"></i>Fit All
+        </button>
+      </div>
+      <p class="text-muted small mb-3">Toggle GeoJSON dataset categories and fit the map to any layer.</p>
+
+      <div class="d-grid gap-2">
+        {% for item in category_stats %}
+          <div class="d-flex align-items-center justify-content-between gap-2 p-2 rounded border bg-light">
+            <label class="form-check-label d-flex align-items-center gap-2 small mb-0 flex-grow-1" style="cursor: pointer;">
+              <input
+                type="checkbox"
+                class="form-check-input mt-0"
+                data-overlay-toggle="{{ item.key }}"
+                checked
+              >
+              <span
+                class="rounded-1 d-inline-block flex-shrink-0"
+                style="width: 14px; height: 14px; background-color: {{ item.fillColor }}; border: 2px solid {{ item.color }};"
+              ></span>
+              <span class="fw-semibold">{{ item.label }}</span>
+            </label>
+            <span class="badge text-bg-light border text-dark">{{ item.count }}</span>
+            {% if item.count > 0 %}
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary py-0 px-2"
+                data-fit-overlay="{{ item.key }}"
+                title="Zoom to {{ item.label }}"
+              >
+                <i class="bi bi-crosshair"></i>
+              </button>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+
+      <hr class="my-3">
+      <div class="d-flex align-items-center justify-content-between gap-2">
+        <label class="form-check-label d-flex align-items-center gap-2 small mb-0" style="cursor: pointer;">
+          <input type="checkbox" class="form-check-input mt-0" id="toggleReferenceImages">
+          <i class="bi bi-camera-fill text-primary"></i>
+          <span>Show Geocoded Image Markers</span>
+        </label>
+        <span class="badge text-bg-light border text-dark">{{ reference_image_markers|length }}</span>
+      </div>
+      <div class="text-muted mt-1" style="font-size: 0.76rem;">
+        Reference image pins are kept separate from geographical dataset overlays.
+      </div>
+    </div>
+
+    <!-- Coordinate System & Scientific Integrity Note -->
+    <div class="ws-card p-3 border-start border-4 border-success">
+      <h2 class="h6 fw-bold mb-1">Data &amp; CRS Guidelines</h2>
+      <ul class="small text-muted mb-0 ps-3 d-grid gap-1">
+        <li>GeoJSON coordinates must use <strong>WGS84 longitude/latitude (EPSG:4326)</strong>.</li>
+        <li>Area statistics (km&sup2;/hectares) are computed on the <a href="{% url 'analysis:watershed_analysis' %}">Watershed Analysis</a> page.</li>
+        <li>Field photos alone cannot classify soil quality, groundwater, or watershed boundaries.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Leaflet Map Canvas -->
+  <div class="col-lg-8 order-1 order-lg-2">
+    <div class="ws-card p-3 h-100 d-flex flex-column">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="small text-muted">
+          <i class="bi bi-hand-index-thumb text-primary me-1"></i>
+          Click any polygon, line, or point feature on the map to inspect its properties and source dataset.
+        </div>
+        <span class="small text-muted" id="vizVisibleFeaturesReadout">
+          Visible features: {{ total_features }}
+        </span>
+      </div>
+
+      <div id="vizTileWarning" class="alert alert-warning small py-2 px-3 mb-2 d-none" role="alert"></div>
+      <div id="visualizationMap" class="ws-leaflet-map flex-grow-1" aria-label="Geospatial visualization map"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Geospatial Charts & Statistics Section -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="ws-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h2 class="h5 fw-bold mb-0">Geographical Features by Category</h2>
+          <p class="text-muted small mb-0">Actual feature counts from your uploaded GeoJSON datasets</p>
+        </div>
+      </div>
+      {% if total_features > 0 %}
+        <div style="height: 290px;">
+          <canvas id="categoryBarChart" aria-label="Features by category bar chart"></canvas>
+        </div>
+      {% else %}
+        <div class="text-center py-5 bg-light rounded-3 border small text-muted">
+          Upload a valid GeoJSON dataset to generate category feature counts.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="ws-card p-4 h-100">
+      <div class="mb-3">
+        <h2 class="h5 fw-bold mb-0">Land-Use Feature Distribution</h2>
+        <p class="text-muted small mb-0">Water Bodies, Agriculture, Vegetation &amp; Barren Land counts</p>
+      </div>
+      {% if total_land_use_features > 0 %}
+        <div style="height: 240px;">
+          <canvas id="landUsePieChart" aria-label="Land-use feature distribution pie chart"></canvas>
+        </div>
+        <div class="small text-muted mt-2">
+          Note: Chart shows feature counts only. Area statistics are unavailable without projected spatial boundary analysis.
+        </div>
+      {% else %}
+        <div class="text-center py-5 bg-light rounded-3 border small text-muted">
+          No Water Bodies, Agricultural Land, Vegetation, or Barren Land features uploaded yet. Area statistics are unavailable.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Upload GeoJSON Dataset & Dataset Management Table -->
+<div class="row g-4" id="uploadDatasetCard">
+  <div class="col-lg-5">
+    <div class="ws-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-1">Upload GeoJSON Dataset</h2>
+      <p class="text-muted small mb-3">
+        Supports <code>.geojson</code> and <code>.json</code> files in WGS84 (EPSG:4326 / CRS84) or <code>EPSG:7755</code> (automatically reprojected to WGS84). Maximum dataset upload size is 50 MB.
+      </p>
+
+      <div id="datasetUploadClientError" class="alert alert-danger small d-none" role="alert"></div>
+
+      <form id="datasetUploadForm" method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger small" role="alert">
+            {{ form.non_field_errors }}
+          </div>
+        {% endif %}
+
+        <div class="mb-3">
+          <label for="{{ form.name.id_for_label }}" class="form-label fw-semibold small">
+            {{ form.name.label }} <span class="text-danger">*</span>
+          </label>
+          {{ form.name }}
+          {% for error in form.name.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="mb-3">
+          <label for="{{ form.category.id_for_label }}" class="form-label fw-semibold small">
+            {{ form.category.label }} <span class="text-danger">*</span>
+          </label>
+          {{ form.category }}
+          {% for error in form.category.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="mb-3">
+          <label for="{{ form.description.id_for_label }}" class="form-label fw-semibold small">
+            {{ form.description.label }}
+          </label>
+          {{ form.description }}
+          {% for error in form.description.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="mb-4">
+          <label for="{{ form.file.id_for_label }}" class="form-label fw-semibold small">
+            {{ form.file.label }} <span class="text-danger">*</span>
+          </label>
+          {{ form.file }}
+          <div class="form-text small text-muted">
+            {{ form.file.help_text|default:"Maximum dataset upload size is 50 MB." }}
+          </div>
+          {% for error in form.file.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <button type="submit" class="btn btn-ws-primary w-100 py-2 fw-semibold">
+          <i class="bi bi-cloud-arrow-up me-1"></i> Validate &amp; Upload Dataset
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="ws-card p-4 h-100">
+      <h2 class="h5 fw-bold mb-1">Uploaded Geospatial Datasets</h2>
+      <p class="text-muted small mb-3">Your private GeoJSON layers stored in the database</p>
+
+      {% if datasets %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Dataset Name</th>
+                <th>Category</th>
+                <th>Features</th>
+                <th>Geometry</th>
+                <th>Uploaded By</th>
+                <th>Date</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in datasets %}
+                <tr>
+                  <td>
+                    <div class="fw-semibold">{{ row.obj.name }}</div>
+                    {% if row.obj.description %}
+                      <div class="text-muted" style="font-size: 0.76rem;">{{ row.obj.description|truncatechars:60 }}</div>
+                    {% endif %}
+                    {% if row.load_error %}
+                      <span class="badge text-bg-danger">File unreadable</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="badge text-bg-light border text-dark">{{ row.obj.get_category_display }}</span>
+                    {% if row.obj.source_crs and row.obj.source_crs != 'EPSG:4326' %}
+                      <div class="text-primary mt-1" style="font-size: 0.72rem;">{{ row.obj.source_crs }} &rarr; WGS84</div>
+                    {% endif %}
+                  </td>
+                  <td>{{ row.obj.feature_count }}</td>
+                  <td><span class="text-muted">{{ row.obj.geometry_types|default:"-" }}</span></td>
+                  <td>{{ row.obj.user.username }}</td>
+                  <td class="text-muted">{{ row.obj.uploaded_at|date:"M j, Y" }}</td>
+                  <td class="text-end text-nowrap">
+                    <a href="{% url 'gis_maps:dataset_geojson' row.obj.pk %}" target="_blank" class="btn btn-sm btn-outline-primary" title="View GeoJSON">
+                      <i class="bi bi-filetype-json"></i>
+                    </a>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-danger"
+                      data-bs-toggle="modal"
+                      data-bs-target="#deleteDatasetModal"
+                      data-delete-url="{% url 'gis_maps:dataset_delete' row.obj.pk %}"
+                      data-dataset-name="{{ row.obj.name }}"
+                      title="Delete Dataset"
+                    >
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="text-center py-5 bg-light rounded-3 border small text-muted">
+          No datasets uploaded yet. Use the form on the left to upload your first GeoJSON layer.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Delete Dataset Confirmation Modal -->
+<div class="modal fade" id="deleteDatasetModal" tabindex="-1" aria-labelledby="deleteDatasetModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5 fw-bold" id="deleteDatasetModalLabel">Confirm Dataset Deletion</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        Are you sure you want to delete <strong id="deleteDatasetModalName">this dataset</strong>?
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <form method="post" id="deleteDatasetModalForm" action="">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger">Delete Dataset</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{{ overlay_collections|json_script:"geospatial-overlays-data" }}
+{{ chart_payload|json_script:"geospatial-chart-data" }}
+{{ reference_image_markers|json_script:"geospatial-reference-images" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+<script src="{% static 'js/map_layers.js' %}"></script>
+<script src="{% static 'js/geospatial_viz.js' %}"></script>
+{% endblock %}
